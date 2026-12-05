@@ -1,6 +1,6 @@
 # vite の出力は静的ファイルでアーキに依存しないため、ビルドステージは
 # ビルドホスト側で動かす。エミュレーション下で npm ci を走らせずに済む。
-FROM --platform=$BUILDPLATFORM node:24-alpine AS builder
+FROM --platform=$BUILDPLATFORM node:26-alpine AS builder
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
