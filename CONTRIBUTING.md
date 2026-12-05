@@ -12,7 +12,7 @@ Thanks for your interest. This is a small project, so the process is light.
 
 ## Development setup
 
-Requires Go 1.26+, Node 24+, and optionally Docker.
+Requires Go 1.27.4+, Node 24+, and optionally Docker.
 
 ```bash
 git clone https://github.com/nobuo-miura/ShieldScan
@@ -44,11 +44,13 @@ Never set this on a public instance — see [SECURITY.md](SECURITY.md).
 ## Before opening a pull request
 
 Everything below runs in CI, so running it locally saves a round trip.
+Use golangci-lint v2.15 for the local lint check, matching CI.
 
 Run these from the repository root. Each uses a subshell, so they can be pasted one after another:
 
 ```bash
 (cd backend && gofmt -l . && go vet ./... && go test -race ./... && golangci-lint run ./...)
+(cd backend && go run golang.org/x/vuln/cmd/govulncheck@latest ./...)
 (cd frontend && npm run lint && npm run build)
 ```
 
@@ -129,7 +131,7 @@ Re-run the failed release to repair its exact version tags. The workflow recalcu
 
 ### 開発環境
 
-Go 1.26以降、Node 24以降が必要です（Dockerは任意）。
+Go 1.27.4以降、Node 24以降が必要です（Dockerは任意）。
 
 バックエンド（ポート8080）:
 
@@ -154,9 +156,11 @@ cd frontend && npm install && npm run dev
 ### PRを出す前に
 
 以下はすべてCIでも実行されます。手元で通しておくと往復が減ります。
+ローカルの lint には CI と同じ golangci-lint v2.15 を使ってください。
 
 ```bash
 (cd backend && gofmt -l . && go vet ./... && go test -race ./... && golangci-lint run ./...)
+(cd backend && go run golang.org/x/vuln/cmd/govulncheck@latest ./...)
 (cd frontend && npm run lint && npm run build)
 docker compose up --build
 ```

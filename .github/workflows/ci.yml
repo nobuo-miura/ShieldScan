@@ -65,8 +65,21 @@ jobs:
 
       - uses: golangci/golangci-lint-action@v9
         with:
-          version: v2.12
+          version: v2.15
           working-directory: backend
+
+  vuln:
+    name: Vulnerability scan (govulncheck)
+    runs-on: ubuntu-latest
+    steps:
+      # バックエンドに外部 Go 依存はないため、標準ライブラリが検査対象。
+      # 脆弱な関数への呼び出しが見つかるとジョブが失敗する。
+      - uses: golang/govulncheck-action@v1.1.0
+        with:
+          go-version-file: backend/go.mod
+          work-dir: backend
+          # go.sum が存在しないため、他のジョブと同様にキャッシュは無効化する。
+          cache: false
 
   frontend:
     name: Frontend (Node)
