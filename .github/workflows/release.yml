@@ -1,0 +1,212 @@
+name: Release
+
+# GitHub Release の公開を契機に、両サービスのイメージを GHCR へ公開する。
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+# エイリアス（latest / X.Y）はリリースをまたいで同じ名前を書き換えるため、
+# タグ単位ではなくワークフロー単位で直列化し、複数の実行をキューに残す。
+concurrency:
+  group: ${{ github.workflow }}
+  queue: max
+
+env:
+  # パッケージ名は小文字のみ。リポジトリ名は ShieldScan なので
+  # github.repository ではなくリテラルで組む。
+  BACKEND_IMAGE: ghcr.io/${{ github.repository_owner }}/shieldscan-backend
+  FRONTEND_IMAGE: ghcr.io/${{ github.repository_owner }}/shieldscan-frontend
+  STABLE_TAG_PREFIX: '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)'
+
+jobs:
+  publish:
+    name: Publish images
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      # Sigstore 署名付きのビルド来歴を作るために必要。
+      id-token: write
+      attestations: write
+    steps:
+      # ref を渡さない。release イベントの GITHUB_SHA がタグのコミットそのものなので、
+      # 名前解決を介さずに目的のツリーが得られる。
+      - uses: actions/checkout@v7
+
+      - name: Validate release version
+        id: release-version
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          PRERELEASE: ${{ github.event.release.prerelease }}
+        run: |
+          set -euo pipefail
+          version=${TAG#v}
+          if [[ "$PRERELEASE" == true ]]; then
+            prerelease_pattern="${STABLE_TAG_PREFIX}-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*$"
+            identifiers=.${version#*-}.
+            if [[ ! "$TAG" =~ $prerelease_pattern || "$identifiers" =~ \.0[0-9]+\. ]]; then
+              echo "::error::プレリリースには vX.Y.Z-rc.1 のような SemVer タグを指定してください。"
+              exit 1
+            fi
+          elif [[ ! "$TAG" =~ ${STABLE_TAG_PREFIX}$ ]]; then
+            echo "::error::安定版には vX.Y.Z 形式のタグを指定してください。"
+            exit 1
+          fi
+          if (( ${#version} > 128 )); then
+            echo "::error::イメージタグは128文字以内にしてください。"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      # backend の最終ステージには apk / adduser があり、これは対象アーキで実行される。
+      - uses: docker/setup-qemu-action@v4
+        with:
+          platforms: linux/arm64
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # --- backend ---------------------------------------------------------
+
+      - id: meta-backend
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.BACKEND_IMAGE }}
+          flavor: latest=false
+          tags: type=raw,value=${{ steps.release-version.outputs.version }}
+
+      - id: build-backend
+        uses: docker/build-push-action@v7
+        with:
+          context: ./backend
+          platforms: linux/amd64,linux/arm64
+          # ここではタグを付けず digest だけで push する。
+          # 公開タグは、両サービスのビルドと署名が通ってから最後に付ける。
+          outputs: type=image,name=${{ env.BACKEND_IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          labels: ${{ steps.meta-backend.outputs.labels }}
+          annotations: ${{ steps.meta-backend.outputs.annotations }}
+          # セキュリティツールなので、何から作られたかを追跡できる状態で配る。
+          provenance: mode=max
+          sbom: true
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
+
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-name: ${{ env.BACKEND_IMAGE }}
+          subject-digest: ${{ steps.build-backend.outputs.digest }}
+          push-to-registry: true
+
+      # --- frontend --------------------------------------------------------
+
+      - id: meta-frontend
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.FRONTEND_IMAGE }}
+          flavor: latest=false
+          tags: type=raw,value=${{ steps.release-version.outputs.version }}
+
+      - id: build-frontend
+        uses: docker/build-push-action@v7
+        with:
+          context: ./frontend
+          platforms: linux/amd64,linux/arm64
+          outputs: type=image,name=${{ env.FRONTEND_IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          labels: ${{ steps.meta-frontend.outputs.labels }}
+          annotations: ${{ steps.meta-frontend.outputs.annotations }}
+          provenance: mode=max
+          sbom: true
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
+
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-name: ${{ env.FRONTEND_IMAGE }}
+          subject-digest: ${{ steps.build-frontend.outputs.digest }}
+          push-to-registry: true
+
+      # --- 公開タグの付与 ---------------------------------------------------
+
+      - name: Select published tags
+        id: published-tags
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.release-version.outputs.version }}
+          PRERELEASE: ${{ github.event.release.prerelease }}
+        run: |
+          set -euo pipefail
+          tags="$VERSION"
+          if [[ "$PRERELEASE" == false ]]; then
+            tag="v$VERSION"
+            series=${VERSION%.*}
+            # ビルド後に全ページを取得する。GitHub の Latest 指定はエイリアスに使わない。
+            for attempt in 1 2 3; do
+              if releases=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
+                jq -er --arg pattern "${STABLE_TAG_PREFIX}$" --arg tag "$tag" '
+                  [.[][] | select(.draft == false and .prerelease == false and .published_at != null)
+                    | .tag_name | select(length <= 129 and test($pattern))]
+                  | if index($tag) == null then error("Release is missing from the published stable releases") else .[] end
+                ' | LC_ALL=C sort -V); then
+                break
+              fi
+              if (( attempt == 3 )); then
+                echo "::error::公開済みの安定版を取得できませんでした。同じ実行を Re-run してください。"
+                exit 1
+              fi
+              sleep "$attempt"
+            done
+
+            # 最新の安定版と、同じ X.Y 系列の最新パッチは別々に判定する。
+            if [[ "$tag" == "$(awk -v prefix="v$series." 'index($0, prefix) == 1' <<< "$releases" | tail -n 1)" ]]; then
+              tags+=" $series"
+            fi
+            if [[ "$tag" == "$(tail -n 1 <<< "$releases")" ]]; then
+              tags+=" latest"
+            fi
+          fi
+          echo "tags=$tags" >> "$GITHUB_OUTPUT"
+
+      # レジストリへの書き込みは2パッケージに分かれるため不可分にはできない。
+      # 片方が失敗しても残りを試し、そのうえで失敗させる。
+      - name: Tag published images
+        env:
+          BACKEND_DIGEST: ${{ steps.build-backend.outputs.digest }}
+          FRONTEND_DIGEST: ${{ steps.build-frontend.outputs.digest }}
+          TAGS: ${{ steps.published-tags.outputs.tags }}
+        run: |
+          set -euo pipefail
+          read -r -a tags <<< "$TAGS"
+
+          tag_image() {
+            local image=$1 digest=$2 tag
+            local args=()
+            for tag in "${tags[@]}"; do
+              args+=(--tag "$image:$tag")
+            done
+            docker buildx imagetools create "${args[@]}" "$image@$digest"
+          }
+
+          rc=0
+          tag_image "$BACKEND_IMAGE" "$BACKEND_DIGEST" || rc=1
+          tag_image "$FRONTEND_IMAGE" "$FRONTEND_DIGEST" || rc=1
+          if (( rc != 0 )); then
+            echo "::error::公開タグが揃っていない可能性があります。CONTRIBUTING.md の復旧手順を確認してください。"
+            exit "$rc"
+          fi
+
+          {
+            echo "### 公開したイメージ"
+            echo '```'
+            for image in "$BACKEND_IMAGE" "$FRONTEND_IMAGE"; do
+              printf '%s\n' "${tags[@]/#/$image:}"
+            done
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

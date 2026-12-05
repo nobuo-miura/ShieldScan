@@ -49,6 +49,30 @@ URLのHTTPレスポンスヘッダーを解析し、セキュリティスコア�
 
 ## クイックスタート
 
+### 公開イメージを使う（最短）
+
+ビルド不要です。GHCR のイメージを取得して起動します。
+
+```bash
+curl -O https://raw.githubusercontent.com/nobuo-miura/ShieldScan/main/docker-compose.yml
+curl -O https://raw.githubusercontent.com/nobuo-miura/ShieldScan/main/docker-compose.ghcr.yml
+docker compose -f docker-compose.yml -f docker-compose.ghcr.yml up
+```
+
+既定では `latest` を取得します。特定バージョンやプレリリースを使う場合は、[backend](https://github.com/nobuo-miura/ShieldScan/pkgs/container/shieldscan-backend) と [frontend](https://github.com/nobuo-miura/ShieldScan/pkgs/container/shieldscan-frontend) の両方にあるバージョンタグを `SHIELDSCAN_TAG` に指定してください。
+
+```bash
+SHIELDSCAN_TAG=0.3.0 docker compose -f docker-compose.yml -f docker-compose.ghcr.yml up
+```
+
+イメージは `linux/amd64` と `linux/arm64` の2アーキテクチャで、Release の公開時に GitHub Actions が公開します。署名付きの来歴（provenance）は、起動時に指定したタグで検証できます。以下は `latest` の例です。
+
+```bash
+gh attestation verify oci://ghcr.io/nobuo-miura/shieldscan-backend:latest --repo nobuo-miura/ShieldScan
+```
+
+イメージの公開は、この仕組みを入れた後の最初のリリースから始まります。`0.2.0` 以前のイメージはありません。そのバージョンを使う場合はソースからビルドしてください。
+
 ### Docker Compose（推奨）
 
 ```bash
