@@ -7,12 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The SSL/TLS check returns certificate details and findings after connecting to servers with expired, mismatched, or untrusted certificates. Previously the handshake stopped at the first verification error and returned a connection error.
+- SSL/TLS diagnostics check the hostname independently of certificate-chain verification. Chain errors include the verifier's details. Certificates that have just expired or whose validity period has yet to begin get dedicated findings. Self-signature detection checks both the issuer name and the certificate's signature.
+
 ### Added
 
 - GitHub releases publish GHCR images for `linux/amd64` and `linux/arm64` with an SBOM and signed build provenance. The workflow applies public tags after both images are built and attested. `latest` follows the highest published stable version, and `X.Y` follows the highest patch in that series. If a registry write leaves the pair out of sync, see the [release recovery steps](CONTRIBUTING.md#if-the-workflow-fails). `docker-compose.ghcr.yml` runs the published images without a local build.
 
 ### Changed
 
+- The SSL/TLS check completes the handshake to collect the presented chain, then verifies it against the system trust store. The scanner sends no credentials and reads no application response. The SSRF dialer inspects the resolved IP before connecting.
 - Both Dockerfiles run their build stage on the build host (`--platform=$BUILDPLATFORM`) and cross-compile for the target. The Go binary is built with `GOARCH`, and the frontend bundle is architecture-independent, so neither build stage runs under emulation.
 
 ## [0.2.0] - 2026-12-05

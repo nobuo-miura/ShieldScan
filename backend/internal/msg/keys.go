@@ -146,9 +146,23 @@ const (
 	SSLSelfSignedTitle = "analyzer.ssl.finding.self_signed.title"
 	SSLSelfSignedDesc  = "analyzer.ssl.finding.self_signed.desc"
 
+	SSLUntrustedIssuerTitle = "analyzer.ssl.finding.untrusted_issuer.title"
+	// SSLUntrustedIssuerDesc は params["error"] を取ります。
+	SSLUntrustedIssuerDesc = "analyzer.ssl.finding.untrusted_issuer.desc"
+
+	SSLVerifyFailedTitle = "analyzer.ssl.finding.verify_failed.title"
+	// SSLVerifyFailedDesc は params["error"] を取ります。
+	// 原因を特定できないチェーン検証の失敗にも使用します。
+	SSLVerifyFailedDesc = "analyzer.ssl.finding.verify_failed.desc"
+
 	SSLCertExpiredTitle = "analyzer.ssl.finding.cert_expired.title"
 	// SSLCertExpiredDesc は params["count"] を取ります。
-	SSLCertExpiredDesc = "analyzer.ssl.finding.cert_expired.desc"
+	SSLCertExpiredDesc         = "analyzer.ssl.finding.cert_expired.desc"
+	SSLCertRecentlyExpiredDesc = "analyzer.ssl.finding.cert_expired.recent_desc"
+
+	SSLCertNotYetValidTitle = "analyzer.ssl.finding.cert_not_yet_valid.title"
+	// SSLCertNotYetValidDesc は params["date"] を取ります。
+	SSLCertNotYetValidDesc = "analyzer.ssl.finding.cert_not_yet_valid.desc"
 	// SSLCertExpiringCriticalTitle は params["count"] を取ります。
 	SSLCertExpiringCriticalTitle = "analyzer.ssl.finding.cert_expiring_critical.title"
 	SSLCertExpiringCriticalDesc  = "analyzer.ssl.finding.cert_expiring_critical.desc"
@@ -280,8 +294,15 @@ var AllKeys = []string{
 	SSLWeakCipherDesc,
 	SSLSelfSignedTitle,
 	SSLSelfSignedDesc,
+	SSLUntrustedIssuerTitle,
+	SSLUntrustedIssuerDesc,
+	SSLVerifyFailedTitle,
+	SSLVerifyFailedDesc,
 	SSLCertExpiredTitle,
 	SSLCertExpiredDesc,
+	SSLCertRecentlyExpiredDesc,
+	SSLCertNotYetValidTitle,
+	SSLCertNotYetValidDesc,
 	SSLCertExpiringCriticalTitle,
 	SSLCertExpiringCriticalDesc,
 	SSLCertExpiringHighTitle,

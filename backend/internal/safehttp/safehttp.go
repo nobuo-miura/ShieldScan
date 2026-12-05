@@ -18,6 +18,7 @@ package safehttp
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"net"
@@ -193,6 +194,14 @@ func NewDialer(timeout time.Duration) *net.Dialer {
 // プロキシは意図的に無効化しています。プロキシ経由になると実際のTCP接続先が
 // プロキシサーバーになり、Control フックがスキャン対象のIPを検査できなくなるためです。
 func NewClient(timeout time.Duration, maxRedirects int) *http.Client {
+	return NewClientWithRoots(timeout, maxRedirects, nil)
+}
+
+// NewClientWithRoots は [NewClient] と同じクライアントを、証明書検証に使う
+// ルート証明書を指定して返します。roots が nil のときはOSの信頼ストアを使います。
+//
+// 自己署名証明書を使うテストサーバーへ接続する場合に指定します。
+func NewClientWithRoots(timeout time.Duration, maxRedirects int, roots *x509.CertPool) *http.Client {
 	return &http.Client{
 		Timeout: timeout,
 		Transport: &http.Transport{
@@ -200,7 +209,7 @@ func NewClient(timeout time.Duration, maxRedirects int) *http.Client {
 			DialContext:           NewDialer(timeout).DialContext,
 			TLSHandshakeTimeout:   timeout,
 			ResponseHeaderTimeout: timeout,
-			TLSClientConfig:       &tls.Config{MinVersion: tls.VersionTLS12},
+			TLSClientConfig:       &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: roots},
 		},
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if len(via) >= maxRedirects {

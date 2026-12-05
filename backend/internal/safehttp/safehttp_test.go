@@ -1,6 +1,7 @@
 package safehttp
 
 import (
+	"crypto/x509"
 	"errors"
 	"net"
 	"net/http"
@@ -184,5 +185,34 @@ func TestValidateHost(t *testing.T) {
 	}
 	if err := ValidateHost(t.Context(), "1.1.1.1"); err != nil {
 		t.Errorf("ValidateHost(1.1.1.1) err = %v, want nil", err)
+	}
+}
+
+// TestNewClientWithRoots は、指定したルート証明書だけを信頼して接続できることを
+// 確認します。既定の [NewClient] はOSの信頼ストアを使うため同じサーバーに接続できません。
+func TestNewClientWithRoots(t *testing.T) {
+	t.Setenv(allowPrivateEnv, "true") // httptest はループバックで待ち受けるため
+
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer srv.Close()
+
+	resp, err := NewClient(5*time.Second, 3).Get(srv.URL)
+	if err == nil {
+		resp.Body.Close()
+		t.Error("NewClient が信頼されていない証明書のサーバーに接続しました")
+	}
+
+	pool := x509.NewCertPool()
+	pool.AddCert(srv.Certificate())
+
+	resp, err = NewClientWithRoots(5*time.Second, 3, pool).Get(srv.URL)
+	if err != nil {
+		t.Fatalf("NewClientWithRoots で接続できません: %v", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusNoContent {
+		t.Errorf("status = %d, want %d", resp.StatusCode, http.StatusNoContent)
 	}
 }

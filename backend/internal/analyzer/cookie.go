@@ -60,7 +60,7 @@ func AuditCookies(ctx context.Context, rawURL string) (*CookieAuditResult, error
 	if err != nil {
 		return nil, err
 	}
-	client := safehttp.NewClient(scanTimeout, maxRedirects)
+	client := safehttp.NewClientWithRoots(scanTimeout, maxRedirects, rootCAs)
 	client.Jar = jar
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)

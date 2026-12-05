@@ -25,7 +25,8 @@ export function SSLCheckTab() {
 
   const cert = result?.cert
   const daysLeft = cert?.days_left ?? 0
-  const daysColor = daysLeft < 14 ? 'var(--red)' : daysLeft < 30 ? 'var(--yellow)' : 'var(--green)'
+  const notYetValid = cert && new Date(cert.not_before) > new Date(result.scanned_at)
+  const daysColor = notYetValid || daysLeft < 14 ? 'var(--red)' : daysLeft < 30 ? 'var(--yellow)' : 'var(--green)'
 
   return (
     <div className="flex flex-col gap-4">
@@ -80,7 +81,12 @@ export function SSLCheckTab() {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
                     <div><span style={{ color: 'var(--text-muted)' }}>{t('ui.ssl.subject')}: </span><span className="font-mono" style={{ color: 'var(--text)' }}>{cert.subject}</span></div>
                     <div><span style={{ color: 'var(--text-muted)' }}>{t('ui.ssl.issuer')}: </span><span className="font-mono" style={{ color: 'var(--text)' }}>{cert.issuer}</span></div>
-                    <div><span style={{ color: 'var(--text-muted)' }}>{t('ui.ssl.valid_until')}: </span><span className="font-mono" style={{ color: daysColor }}>{formatDate(cert.not_after)} {t('ui.ssl.days_left', { count: daysLeft })}</span></div>
+                    <div>
+                      <span style={{ color: 'var(--text-muted)' }}>{t('ui.ssl.valid_until')}: </span>
+                      <span className="font-mono" style={{ color: daysColor }}>
+                        {formatDate(cert.not_after)}{!notYetValid && daysLeft >= 0 && ` ${t('ui.ssl.days_left', { count: daysLeft })}`}
+                      </span>
+                    </div>
                     <div><span style={{ color: 'var(--text-muted)' }}>{t('ui.ssl.self_signed')}: </span><span style={{ color: cert.self_signed ? 'var(--red)' : 'var(--green)' }}>{cert.self_signed ? `⚠ ${t('ui.value.yes')}` : `✓ ${t('ui.value.no')}`}</span></div>
                     {cert.sans?.length > 0 && (
                       <div className="col-span-2">

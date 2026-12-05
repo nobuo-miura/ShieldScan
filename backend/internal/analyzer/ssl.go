@@ -3,9 +3,11 @@
 package analyzer
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"errors"
 	"fmt"
 	"net"
 	"strings"
@@ -28,8 +30,7 @@ type SSLFinding struct {
 
 // CertInfo はTLS証明書の主要情報をまとめた構造体です。
 //
-// SelfSigned は Subject と Issuer の CommonName が一致する場合に true になります
-// （厳密なCA検証ではなく、簡易判定です）。
+// SelfSigned は Subject と Issuer が一致し、証明書自身の公開鍵で署名を検証できる場合に true になります。
 type CertInfo struct {
 	Subject    string    `json:"subject"`
 	Issuer     string    `json:"issuer"`
@@ -63,12 +64,17 @@ type SSLResult struct {
 //   - 暗号スイート（RC4・DES・3DESなど弱い暗号の検出）
 //   - 証明書の有効期限（残り日数に応じてcritical/high/warningを付与）
 //   - 自己署名証明書の検出
-//   - ホスト名と証明書CN/SANの一致確認
+//   - ホスト名と証明書SANの一致確認
+//   - 証明書チェーンの検証（発行者が信頼できるか）
 //   - 公開鍵アルゴリズム（RSA/ECDSA）の情報提供
 //   - TLS 1.0/1.1 受け入れ有無のベストエフォート確認（[checkLegacyTLS]）
 //
 // port が空の場合は "443" を使用します。
 // TLS接続自体に失敗した場合もエラーは返さず、ConnectError フィールドに格納した結果を返します。
+//
+// 証明書の問題（期限切れ・ホスト名不一致・発行者が信頼されない）は ConnectError ではなく
+// Findings として報告します。検証をハンドシェイクに任せるとこれらがすべて接続エラーに
+// 潰れてしまい、TLS診断として最も報告すべき状態が見えなくなるためです（[verifyChain] 参照）。
 func CheckSSL(ctx context.Context, host, port string) (*SSLResult, error) {
 	if port == "" {
 		port = "443"
@@ -79,12 +85,17 @@ func CheckSSL(ctx context.Context, host, port string) (*SSLResult, error) {
 	// Try modern TLS first
 	dialer := &tls.Dialer{
 		NetDialer: safehttp.NewDialer(scanTimeout),
-		// 古いTLSしか話せないサーバーの設定を「診断して報告する」のが目的なので、
-		// ここで MinVersion を上げて接続を拒否すると、本来検出したい問題が見えなくなる。
-		Config: &tls.Config{ //nolint:gosec // G402: 診断対象に接続するための意図的な MinVersion
-			ServerName:         host,
-			InsecureSkipVerify: false,
-			MinVersion:         tls.VersionTLS10,
+		Config: &tls.Config{
+			ServerName: host,
+			// 検証はハンドシェイクに任せず、接続後に verifyChain で明示的に行う。
+			// ここで弾くと、期限切れ・ホスト名不一致・発行者不明という
+			// 本来報告したい状態がすべて接続エラーに潰れてしまう。
+			// スキャナは応答本文を読まず、対象へ資格情報も送らないため、
+			// このハンドシェイクを根拠に何かを信頼することはない。
+			InsecureSkipVerify: true, //nolint:gosec // G402: 検証は verifyChain で行う
+			// 古いTLSしか話せないサーバーの設定を「診断して報告する」のが目的なので、
+			// ここで MinVersion を上げて接続を拒否すると、本来検出したい問題が見えなくなる。
+			MinVersion: tls.VersionTLS10, //nolint:gosec // G402: 診断対象に接続するための意図的な引き下げ
 		},
 	}
 
@@ -104,7 +115,8 @@ func CheckSSL(ctx context.Context, host, port string) (*SSLResult, error) {
 	defer func() { _ = conn.Close() }()
 
 	state := conn.ConnectionState()
-	elapsed := time.Since(start).Milliseconds()
+	scannedAt := time.Now()
+	elapsed := scannedAt.Sub(start).Milliseconds()
 
 	// TLS version
 	tlsVersion := tlsVersionName(state.Version)
@@ -143,8 +155,16 @@ func CheckSSL(ctx context.Context, host, port string) (*SSLResult, error) {
 	var certInfo *CertInfo
 	if len(state.PeerCertificates) > 0 {
 		cert := state.PeerCertificates[0]
-		daysLeft := int(time.Until(cert.NotAfter).Hours() / 24)
-		selfSigned := cert.Subject.CommonName == cert.Issuer.CommonName
+		daysLeft := int(cert.NotAfter.Sub(scannedAt).Hours() / 24)
+		expired := scannedAt.After(cert.NotAfter)
+		notYetValid := scannedAt.Before(cert.NotBefore)
+		// 期限切れから24時間未満でも days_left を負にして期限切れを表す。
+		recentlyExpired := expired && daysLeft == 0
+		if recentlyExpired {
+			daysLeft = -1
+		}
+		selfSigned := bytes.Equal(cert.RawSubject, cert.RawIssuer) &&
+			cert.CheckSignature(cert.SignatureAlgorithm, cert.RawTBSCertificate, cert.Signature) == nil
 
 		sans := cert.DNSNames
 		for _, ip := range cert.IPAddresses {
@@ -169,12 +189,27 @@ func CheckSSL(ctx context.Context, host, port string) (*SSLResult, error) {
 			})
 		}
 
+		verifyErr := verifyChain(cert, state.PeerCertificates[1:], scannedAt)
+		if f := chainFinding(verifyErr, cert, selfSigned, expired || notYetValid); f != nil {
+			findings = append(findings, *f)
+		}
+
 		switch {
-		case daysLeft < 0:
+		case expired:
+			description := msg.P(msg.SSLCertExpiredDesc, "count", -daysLeft)
+			if recentlyExpired {
+				description = msg.M(msg.SSLCertRecentlyExpiredDesc)
+			}
 			findings = append(findings, SSLFinding{
 				Severity:    "critical",
 				Title:       msg.M(msg.SSLCertExpiredTitle),
-				Description: msg.P(msg.SSLCertExpiredDesc, "count", -daysLeft),
+				Description: description,
+			})
+		case notYetValid:
+			findings = append(findings, SSLFinding{
+				Severity:    "critical",
+				Title:       msg.M(msg.SSLCertNotYetValidTitle),
+				Description: msg.P(msg.SSLCertNotYetValidDesc, "date", cert.NotBefore.UTC().Format(time.RFC3339)),
 			})
 		case daysLeft < 14:
 			findings = append(findings, SSLFinding{
@@ -221,13 +256,61 @@ func CheckSSL(ctx context.Context, host, port string) (*SSLResult, error) {
 	return &SSLResult{
 		Host:         host,
 		Port:         port,
-		ScannedAt:    time.Now(),
+		ScannedAt:    scannedAt,
 		TLSVersion:   tlsVersion,
 		CipherSuite:  cipherName,
 		Cert:         certInfo,
 		Findings:     findings,
 		ResponseTime: elapsed,
 	}, nil
+}
+
+// verifyChain は接続時に提示された証明書チェーンを検証します。
+//
+// ホスト名は CheckSSL 側で独立して確認します。Roots が nil のときはOSの信頼ストアを使います。
+func verifyChain(leaf *x509.Certificate, presentedIntermediates []*x509.Certificate, now time.Time) error {
+	intermediates := x509.NewCertPool()
+	for _, cert := range presentedIntermediates {
+		intermediates.AddCert(cert)
+	}
+	_, err := leaf.Verify(x509.VerifyOptions{
+		CurrentTime:   now,
+		Roots:         rootCAs,
+		Intermediates: intermediates,
+	})
+	return err
+}
+
+// chainFinding は [verifyChain] の失敗を finding に変換します。
+//
+// リーフ証明書の有効期間と自己署名は専用の finding があるため、同じ原因の重複を避けます。
+// OS の検証器が原因を分類できない場合も、エラーの詳細は finding に残します。
+func chainFinding(err error, leaf *x509.Certificate, selfSigned, outsideValidity bool) *SSLFinding {
+	if err == nil {
+		return nil
+	}
+
+	var invalid x509.CertificateInvalidError
+	if outsideValidity && errors.As(err, &invalid) && invalid.Reason == x509.Expired && invalid.Cert == leaf {
+		return nil
+	}
+
+	var authority x509.UnknownAuthorityError
+	if errors.As(err, &authority) {
+		if selfSigned {
+			return nil
+		}
+		return &SSLFinding{
+			Severity:    "high",
+			Title:       msg.M(msg.SSLUntrustedIssuerTitle),
+			Description: msg.P(msg.SSLUntrustedIssuerDesc, "error", err.Error()),
+		}
+	}
+	return &SSLFinding{
+		Severity:    "high",
+		Title:       msg.M(msg.SSLVerifyFailedTitle),
+		Description: msg.P(msg.SSLVerifyFailedDesc, "error", err.Error()),
+	}
 }
 
 // tlsVersionName はTLSバージョン定数を人間が読みやすい文字列に変換します。
