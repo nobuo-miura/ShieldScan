@@ -101,6 +101,10 @@ jobs:
       - name: ESLint
         run: npm run lint
 
+      # jsdom 上で動かすため、ブラウザや外部ホストには一切触らない。
+      - name: Vitest
+        run: npm test
+
       - name: Build
         run: npm run build
 

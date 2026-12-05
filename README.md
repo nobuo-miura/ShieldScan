@@ -135,7 +135,7 @@ Run from the repository root — each line uses a subshell so your working direc
 ```bash
 (cd backend && gofmt -l . && go vet ./... && go test -race ./... && golangci-lint run ./...)
 (cd backend && go run golang.org/x/vuln/cmd/govulncheck@latest ./...)
-(cd frontend && npm run lint && npm run build)
+(cd frontend && npm run lint && npm test && npm run build)
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) to contribute.

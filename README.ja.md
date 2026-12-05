@@ -129,7 +129,7 @@ ShieldScan はユーザーが指定した任意のURLへサーバー側からリ
 ```bash
 (cd backend && gofmt -l . && go vet ./... && go test -race ./... && golangci-lint run ./...)
 (cd backend && go run golang.org/x/vuln/cmd/govulncheck@latest ./...)
-(cd frontend && npm run lint && npm run build)
+(cd frontend && npm run lint && npm test && npm run build)
 ```
 
 貢献方法は [CONTRIBUTING.md](CONTRIBUTING.md) を参照してください。

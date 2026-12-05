@@ -51,7 +51,7 @@ Run these from the repository root. Each uses a subshell, so they can be pasted 
 ```bash
 (cd backend && gofmt -l . && go vet ./... && go test -race ./... && golangci-lint run ./...)
 (cd backend && go run golang.org/x/vuln/cmd/govulncheck@latest ./...)
-(cd frontend && npm run lint && npm run build)
+(cd frontend && npm run lint && npm test && npm run build)
 ```
 
 Full stack, as a clean clone would see it:
@@ -161,7 +161,7 @@ cd frontend && npm install && npm run dev
 ```bash
 (cd backend && gofmt -l . && go vet ./... && go test -race ./... && golangci-lint run ./...)
 (cd backend && go run golang.org/x/vuln/cmd/govulncheck@latest ./...)
-(cd frontend && npm run lint && npm run build)
+(cd frontend && npm run lint && npm test && npm run build)
 docker compose up --build
 ```
 

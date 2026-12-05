@@ -16,7 +16,8 @@ Do not submit fixes for undisclosed vulnerabilities here — contact us via Secu
 <!-- 実際に何を試したか。実サイトへのスキャンを伴う変更なら、どのホストで確認したかも -->
 
 - [ ] `cd backend && gofmt -l . && go vet ./... && go test -race ./... && golangci-lint run ./...`
-- [ ] `cd frontend && npm run lint && npm run build`
+- [ ] `cd backend && go run golang.org/x/vuln/cmd/govulncheck@latest ./...`
+- [ ] `cd frontend && npm run lint && npm test && npm run build`
 - [ ] `docker compose up --build` （ビルド・依存・Dockerfileを触った場合）
 
 ## Checklist
