@@ -12,8 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The SSL/TLS check returns certificate details and findings after connecting to servers with expired, mismatched, or untrusted certificates. Previously the handshake stopped at the first verification error and returned a connection error.
 - SSL/TLS diagnostics check the hostname independently of certificate-chain verification. Chain errors include the verifier's details. Certificates that have just expired or whose validity period has yet to begin get dedicated findings. Self-signature detection checks both the issuer name and the certificate's signature.
 
+### Security
+
+- The backend now requires Go 1.27.4, up from 1.26.4. CI uses the version in `go.mod` for builds, tests, and vulnerability scans. The update includes standard-library security fixes for `net/http` and `crypto/x509`.
+
 ### Added
 
+- `govulncheck` scans the backend in CI and is included in the local pre-PR checks. The backend has no third-party Go dependencies, so the scan covers the standard library. CI fails when the scan finds calls to vulnerable functions.
 - GitHub releases publish GHCR images for `linux/amd64` and `linux/arm64` with an SBOM and signed build provenance. The workflow applies public tags after both images are built and attested. `latest` follows the highest published stable version, and `X.Y` follows the highest patch in that series. If a registry write leaves the pair out of sync, see the [release recovery steps](CONTRIBUTING.md#if-the-workflow-fails). `docker-compose.ghcr.yml` runs the published images without a local build.
 
 ### Changed

@@ -1,3 +1,3 @@
 module github.com/nobuo-miura/shieldscan
 
-go 1.26.4
+go 1.27.4
