@@ -19,7 +19,7 @@ You can expect an initial response within 7 days. This is a hobby project mainta
 
 ## Supported Versions
 
-Only the latest commit on `main` receives security fixes. There are no long-term support branches.
+Security fixes land on `main` and go out in the next release. Only the latest release and `main` are supported — earlier tags receive no backports, and there are no long-term support branches.
 
 ## Security Model
 
@@ -76,7 +76,7 @@ ShieldScan sends real requests to the hosts you point it at. Scan only systems y
 
 ### サポート対象
 
-セキュリティ修正は `main` の最新コミットにのみ提供します。LTSブランチはありません。
+セキュリティ修正は `main` に取り込み、次のリリースで配布します。対象は最新リリースと `main` のみで、過去のタグへのバックポートは行いません。LTSブランチはありません。
 
 ### セキュリティモデル
 
