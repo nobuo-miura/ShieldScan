@@ -8,3 +8,8 @@ Dockerfile
 .dockerignore
 npm-debug.log*
 .DS_Store
+# テストはビルドに不要。コンテキストを小さくし、イメージにも持ち込まない。
+vitest.config.js
+src/test
+**/*.test.js
+**/*.test.jsx

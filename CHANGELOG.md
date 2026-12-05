@@ -15,9 +15,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security
 
 - The backend now requires Go 1.27.4, up from 1.26.4. CI uses the version in `go.mod` for builds, tests, and vulnerability scans. The update includes standard-library security fixes for `net/http` and `crypto/x509`.
+- The two advisories `npm audit` reported against development dependencies are resolved: `cross-spawn` (command and argument injection on Windows) and `zod` (memory exhaustion while validating). Both reached the tree through ESLint and its React Hooks plugin, neither ships in the nginx image, and both were fixed by a lockfile update with no change to `package.json`.
 
 ### Added
 
+- Vitest with jsdom and Testing Library for the frontend, wired into CI and the local pre-PR checks. The initial suite covers the translation layer (dictionary lookup, placeholder interpolation, plural selection, fallback to English), the API wrapper (including that an error response keeps its translation key), and `HeaderCard` rendered through `I18nProvider` in both languages, which exercises the whole path from a backend key to displayed text.
 - `govulncheck` scans the backend in CI and is included in the local pre-PR checks. The backend has no third-party Go dependencies, so the scan covers the standard library. CI fails when the scan finds calls to vulnerable functions.
 - GitHub releases publish GHCR images for `linux/amd64` and `linux/arm64` with an SBOM and signed build provenance. The workflow applies public tags after both images are built and attested. `latest` follows the highest published stable version, and `X.Y` follows the highest patch in that series. If a registry write leaves the pair out of sync, see the [release recovery steps](CONTRIBUTING.md#if-the-workflow-fails). `docker-compose.ghcr.yml` runs the published images without a local build.
 
