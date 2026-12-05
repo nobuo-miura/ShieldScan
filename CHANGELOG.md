@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-05
+
 ### Fixed
 
 - The SSL/TLS check returns certificate details and findings after connecting to servers with expired, mismatched, or untrusted certificates. Previously the handshake stopped at the first verification error and returned a connection error.
@@ -89,6 +91,7 @@ Initial release: security header scoring, CORS scan, JWT analyzer, SSL/TLS check
 
 This version was never tagged. A packaging bug kept the published tree from building at all — see the first entry under 0.2.0 — so v0.2.0 is the first release you can actually clone and run.
 
-[Unreleased]: https://github.com/nobuo-miura/ShieldScan/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/nobuo-miura/ShieldScan/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/nobuo-miura/ShieldScan/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/nobuo-miura/ShieldScan/releases/tag/v0.2.0
 [0.1.0]: https://github.com/nobuo-miura/ShieldScan/commit/7c52badde89c349901a60d46199ca9c524cfe0e9
