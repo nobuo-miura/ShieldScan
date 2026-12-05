@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The frontend builds on Node 26, up from 24, in both the Docker build stage and CI. Node 26 (Lithium) entered Active LTS in October 2026; 24 is now in maintenance. Dependabot still holds the major version, so the next move waits for 27 to enter LTS.
 - The SSL/TLS check completes the handshake to collect the presented chain, then verifies it against the system trust store. The scanner sends no credentials and reads no application response. The SSRF dialer inspects the resolved IP before connecting.
 - Both Dockerfiles run their build stage on the build host (`--platform=$BUILDPLATFORM`) and cross-compile for the target. The Go binary is built with `GOARCH`, and the frontend bundle is architecture-independent, so neither build stage runs under emulation.
 

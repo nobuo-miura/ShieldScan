@@ -12,7 +12,7 @@ Thanks for your interest. This is a small project, so the process is light.
 
 ## Development setup
 
-Requires Go 1.27.4+, Node 24+, and optionally Docker.
+Requires Go 1.27.4+, Node 26+, and optionally Docker.
 
 ```bash
 git clone https://github.com/nobuo-miura/ShieldScan
@@ -131,7 +131,7 @@ Re-run the failed release to repair its exact version tags. The workflow recalcu
 
 ### 開発環境
 
-Go 1.27.4以降、Node 24以降が必要です（Dockerは任意）。
+Go 1.27.4以降、Node 26以降が必要です（Dockerは任意）。
 
 バックエンド（ポート8080）:
 

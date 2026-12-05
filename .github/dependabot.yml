@@ -44,8 +44,10 @@ updates:
         update-types:
           - "version-update:semver-minor"
           - "version-update:semver-major"
-      # node: 偶数メジャーのみ LTS になる。24 は LTS (Krypton)、25 は Current で
-      # 約6ヶ月でEOL。次に上げるのは 26 が LTS になってから（2026-10 予定）。
+      # node: 26 は LTS (Lithium)。2027-10 から Maintenance、2029-04 にEOL。
+      # 26 までは偶数メジャーだけが LTS になる方式だったが、27 以降は
+      # 年1回（4月）リリースで10月に LTS 入りする方式へ変わる。
+      # 次に上げるのは 27 が LTS になってから。
       - dependency-name: "node"
         update-types:
           - "version-update:semver-major"
