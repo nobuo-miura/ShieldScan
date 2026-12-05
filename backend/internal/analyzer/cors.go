@@ -85,7 +85,7 @@ func ScanCORS(ctx context.Context, rawURL string) (*CORSResult, error) {
 
 	// リダイレクトを無制限に追跡していた以前の実装は、対象サイトが内部アドレスへ
 	// 302 を返すだけで SSRF 保護をすり抜けられた。共通クライアントに寄せて封じる。
-	client := safehttp.NewClient(scanTimeout, maxRedirects)
+	client := safehttp.NewClientWithRoots(scanTimeout, maxRedirects, rootCAs)
 	results := make([]CORSTestResult, 0, len(tests))
 	vulnerable := false
 

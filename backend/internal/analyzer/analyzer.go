@@ -7,6 +7,7 @@ package analyzer
 
 import (
 	"context"
+	"crypto/x509"
 	"fmt"
 	"io"
 	"net/http"
@@ -35,6 +36,13 @@ const (
 	// 対象サイトの管理者が正体とアクセス理由を特定できるようにしています。
 	userAgent = "ShieldScan/1.0 (+https://github.com/nobuo-miura/ShieldScan)"
 )
+
+// rootCAs はスキャン時の証明書検証に使うルート証明書です。
+// nil のときはOSの信頼ストアを使います。本番では常に nil で、
+// 自己署名証明書のテストサーバーへ接続するためにテストから差し替えます。
+//
+// 差し替えはプロセス全体に効くため、設定するテストは並行実行しないでください。
+var rootCAs *x509.CertPool
 
 // HeaderResult は1つのセキュリティヘッダーの解析結果を表します。
 //
@@ -225,7 +233,7 @@ func Analyze(ctx context.Context, rawURL string) (*AnalysisResult, error) {
 	start := time.Now()
 
 	// リダイレクト先も含め、接続直前に毎回IPを検査する SSRF 保護付きクライアント。
-	client := safehttp.NewClient(scanTimeout, maxRedirects)
+	client := safehttp.NewClientWithRoots(scanTimeout, maxRedirects, rootCAs)
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
