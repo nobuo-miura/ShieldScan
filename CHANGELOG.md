@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-05
+
 ### Fixed
 
 - **The published repository could not be built at all.** `backend/.gitignore` had an unanchored `server` pattern, which matched the `backend/cmd/server/` directory and excluded the entire entry point from version control. Anyone cloning the repository hit a failure on both `go run ./cmd/server` and `docker compose up --build`. The pattern is now anchored to `/server`.
@@ -59,6 +61,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Dead code found by ESLint: an unused `useRef` import, an unused `severityConfig` map, and an unused `worstSeverity` computation.
 
-## [0.1.0]
+## [0.1.0] - 2026-06-08
 
 Initial release: security header scoring, CORS scan, JWT analyzer, SSL/TLS check, cookie audit, scan history, and Docker Compose setup.
+
+This version was never tagged. A packaging bug kept the published tree from building at all — see the first entry under 0.2.0 — so v0.2.0 is the first release you can actually clone and run.
+
+[Unreleased]: https://github.com/nobuo-miura/ShieldScan/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/nobuo-miura/ShieldScan/releases/tag/v0.2.0
+[0.1.0]: https://github.com/nobuo-miura/ShieldScan/commit/7c52badde89c349901a60d46199ca9c524cfe0e9
