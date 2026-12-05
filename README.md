@@ -51,6 +51,34 @@ The dictionaries live in `frontend/src/i18n/locales/`. When you add or change a 
 
 ## Quick Start
 
+### Published images (fastest)
+
+No build required. Pull the images from GHCR and start.
+
+```bash
+curl -O https://raw.githubusercontent.com/nobuo-miura/ShieldScan/main/docker-compose.yml
+curl -O https://raw.githubusercontent.com/nobuo-miura/ShieldScan/main/docker-compose.ghcr.yml
+docker compose -f docker-compose.yml -f docker-compose.ghcr.yml up
+```
+
+This pulls `latest` by default. To use a specific version or pre-release, set `SHIELDSCAN_TAG` to a version
+tag available on both the [backend](https://github.com/nobuo-miura/ShieldScan/pkgs/container/shieldscan-backend)
+and [frontend](https://github.com/nobuo-miura/ShieldScan/pkgs/container/shieldscan-frontend) package pages.
+
+```bash
+SHIELDSCAN_TAG=0.3.0 docker compose -f docker-compose.yml -f docker-compose.ghcr.yml up
+```
+
+GitHub Actions publishes images for `linux/amd64` and `linux/arm64` when a release is published. Verify the
+signed build provenance using the same tag you used to start the app. This example verifies `latest`.
+
+```bash
+gh attestation verify oci://ghcr.io/nobuo-miura/shieldscan-backend:latest --repo nobuo-miura/ShieldScan
+```
+
+Image publishing starts with the first release after it was set up, so there are no images for `0.2.0` or
+earlier. Build from source for those.
+
 ### Docker Compose (recommended)
 
 ```bash

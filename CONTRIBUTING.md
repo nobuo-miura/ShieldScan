@@ -81,6 +81,40 @@ Each scan lives in its own file under `backend/internal/analyzer/` with a matchi
 2. Use `safehttp.NewClient` or `safehttp.NewDialer` — never construct a bare `http.Client`. That is what keeps SSRF protection in place.
 3. Validate the target with `safehttp.ValidateURL` in the handler before scanning.
 
+## Releasing
+
+Releases are cut by hand; only the container images are automated.
+
+1. Move the `[Unreleased]` section of `CHANGELOG.md` under a new version heading with today's date, and bump `version` in `frontend/package.json` and `frontend/package-lock.json`.
+2. Tag the merged commit and push the tag. The repository's tag ruleset restricts tag creation, so this needs admin rights:
+
+   ```bash
+   git tag -a vX.Y.Z -m vX.Y.Z && git push origin vX.Y.Z
+   ```
+
+3. Publish a GitHub release for that tag. **Publishing the release is what triggers the `Release` workflow** — pushing the tag alone publishes no images. The workflow is read from the commit the tag points at, so a tag created before `release.yml` existed publishes nothing, however the release is created.
+4. For a pre-release, use a tag such as `vX.Y.Z-rc.1` and mark the release as a pre-release. The workflow publishes only its exact version tag. For stable releases, `latest` follows the highest published stable version, and each `X.Y` follows the highest published patch in that series. GitHub's Latest label does not affect the image tags. The leading `v` is dropped from image tags. Use release tags without SemVer build metadata (`+…`).
+
+### First release only
+
+GHCR creates new packages as private. Open each package's settings (`shieldscan-backend`, `shieldscan-frontend`), change its visibility to public, and confirm both images can be pulled anonymously. Replace `X.Y.Z` with the exact published image tag, including the suffix for a pre-release.
+
+```bash
+docker logout ghcr.io
+docker pull ghcr.io/nobuo-miura/shieldscan-backend:X.Y.Z
+docker pull ghcr.io/nobuo-miura/shieldscan-frontend:X.Y.Z
+```
+
+The README's default command uses `latest`, which is available after the first stable image release. For a pre-release, set `SHIELDSCAN_TAG` to its exact image tag.
+
+### If the workflow fails
+
+Re-run the same run from the Actions page rather than re-tagging. A re-run keeps the release event context, so the build provenance still records the tag it was built from.
+
+The workflow builds and attests both images before applying any public tags. A registry failure can still leave a tag updated on just one package. While an alias is out of sync, set `SHIELDSCAN_TAG` to an exact version that is available for both packages.
+
+Re-run the failed release to repair its exact version tags. The workflow recalculates aliases on each run. To repair `latest`, re-run the highest published stable release. To repair an `X.Y` alias, re-run the highest published patch release in that series. If GitHub no longer allows a re-run, publish a new patch in the affected series to restore its alias.
+
 ---
 
 ## 日本語
@@ -142,3 +176,37 @@ docker compose up --build
 1. 第1引数に `context.Context` を取り、全リクエストに引き渡すこと。
 2. `safehttp.NewClient` / `safehttp.NewDialer` を使うこと。素の `http.Client` を作らないでください。SSRF防御が外れます。
 3. ハンドラーでスキャン前に `safehttp.ValidateURL` を通すこと。
+
+### リリース手順
+
+リリースは手動で切ります。自動化されているのはコンテナイメージの公開だけです。
+
+1. `CHANGELOG.md` の `[Unreleased]` を新しいバージョン見出し（当日の日付付き）に移し、`frontend/package.json` と `frontend/package-lock.json` の `version` を上げます。
+2. マージ済みのコミットにタグを打って push します。タグのルールセットで作成が制限されているため、admin 権限が必要です。
+
+   ```bash
+   git tag -a vX.Y.Z -m vX.Y.Z && git push origin vX.Y.Z
+   ```
+
+3. そのタグに対して GitHub Release を公開します。**`Release` ワークフローの起動契機は Release の公開です。** タグを push しただけではイメージは公開されません。ワークフローはタグが指すコミットから読み込まれるため、`release.yml` が存在しない時点のタグは、どう Release を作っても何も公開されません。
+4. プレリリースでは `vX.Y.Z-rc.1` のようなタグを使用し、Release 作成時に pre-release を指定してください。そのバージョンのタグだけが公開されます。安定版の `latest` は公開済みの安定版のうちバージョンが最も大きいもの、`X.Y` は同じ系列でパッチ番号が最も大きいものを指します。GitHub の Latest 指定はイメージタグに影響しません。イメージタグからは先頭の `v` が外れます。リリースタグには SemVer のビルドメタデータ（`+…`）を付けないでください。
+
+#### 初回リリースのみ
+
+GHCR は新規パッケージを private で作ります。各パッケージ（`shieldscan-backend` / `shieldscan-frontend`）の設定で visibility を public に変更し、未ログインで両方を取得できることを確認してください。`X.Y.Z` は公開されたイメージのバージョンタグに置き換えます。プレリリースの場合は接尾辞も含めてください。
+
+```bash
+docker logout ghcr.io
+docker pull ghcr.io/nobuo-miura/shieldscan-backend:X.Y.Z
+docker pull ghcr.io/nobuo-miura/shieldscan-frontend:X.Y.Z
+```
+
+README の既定コマンドが使う `latest` は、最初の安定版イメージの公開後に取得できます。プレリリースを使う場合は `SHIELDSCAN_TAG` にそのイメージのバージョンタグを指定してください。
+
+#### ワークフローが失敗した場合
+
+タグを打ち直すのではなく、Actions の画面から同じ実行を Re-run してください。イベントのコンテキストが保たれるため、ビルド来歴も正しいタグを記録したまま再実行できます。
+
+公開タグを付ける前に両イメージをビルドし、来歴に署名します。レジストリへの書き込みが失敗すると、片方のパッケージだけタグが更新されることがあります。エイリアスが揃うまでの間は、両パッケージで取得できる同一バージョンを `SHIELDSCAN_TAG` に指定してください。
+
+失敗した Release のバージョンタグを揃えるには、その実行を Re-run してください。エイリアスの更新対象は毎回判定します。`latest` を揃えるには公開済みの安定版のうちバージョンが最も大きい版、`X.Y` を揃えるにはその系列でパッチ番号が最も大きい版の実行を Re-run してください。GitHub で再実行できなくなった場合は、対象系列の新しいパッチ版を公開してエイリアスを更新してください。

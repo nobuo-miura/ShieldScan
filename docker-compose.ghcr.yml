@@ -1,0 +1,18 @@
+# GHCR で公開済みのイメージを使って起動するためのオーバーライド。
+# docker-compose.yml と重ねて使う（単体では動かない）:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.ghcr.yml up
+#
+# expose や SHIELDSCAN_TRUST_PROXY といったセキュリティ上重要な設定は
+# docker-compose.yml 側が正。ここで build を image に差し替えるだけに留める。
+#
+# !reset は Compose v2.24 以降が必要。これを書かないと image と build が
+# 併存し、イメージを取得せずローカルビルドされることがある。
+services:
+  backend:
+    build: !reset null
+    image: ghcr.io/nobuo-miura/shieldscan-backend:${SHIELDSCAN_TAG:-latest}
+
+  frontend:
+    build: !reset null
+    image: ghcr.io/nobuo-miura/shieldscan-frontend:${SHIELDSCAN_TAG:-latest}
