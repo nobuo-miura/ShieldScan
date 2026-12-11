@@ -15,7 +15,7 @@ COPY . .
 # -trimpath でビルドパスを埋め込まない、-s -w でシンボルを削りバイナリを小さくする
 RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath -ldflags="-s -w" -o server ./cmd/server
 
-FROM alpine:3.24
+FROM alpine:3.25
 # TLS診断で証明書チェーンを検証するためCA証明書が必須。
 # wget は docker-compose のヘルスチェックが使う。
 RUN apk --no-cache add ca-certificates wget
